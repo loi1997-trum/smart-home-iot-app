@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -71,12 +72,12 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  // Mặc định URL: Khi test máy ảo Android dùng 10.0.2.2, test máy thật dùng IP mạng LAN hoặc URL Render
-  String _backendUrl = "http://10.0.2.2:3000";
+  // Mặc định URL: Khi test Web/Windows/Render dùng localhost:3000 hoặc Render URL, máy ảo Android dùng 10.0.2.2
+  String _backendUrl = "http://localhost:3000";
   String? _fcmToken;
   List<dynamic> _events = [];
   bool _isLoading = false;
-  String _statusMessage = "Đang kết nối Firebase...";
+  String _statusMessage = "Đang khởi tạo...";
 
   @override
   void initState() {
@@ -87,6 +88,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   // Khởi tạo FCM và đăng ký Token với Server
   Future<void> _initFCM() async {
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.windows) {
+      setState(() {
+        _statusMessage = "Chế độ Web/Windows (Sẵn sàng nhận dữ liệu từ Server)";
+      });
+      return;
+    }
     try {
       FirebaseMessaging messaging = FirebaseMessaging.instance;
 
