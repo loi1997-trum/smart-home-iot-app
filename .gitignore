@@ -1,0 +1,28 @@
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.env
+serviceAccountKey.json
+doan/server/serviceAccountKey.json
+
+# Large binaries & installers
+*.exe
+hivemq-4.56.0/
+MQTT-Explorer-Setup-0.4.0-beta.6.exe
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+build/
+android/app/build/
+ios/.symlinks/
+
+# IDE / Editor
+.idea/
+.vscode/
+*.iml
+*.log

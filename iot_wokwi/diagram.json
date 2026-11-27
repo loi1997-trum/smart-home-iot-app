@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "author": "SmartHome Team",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht",
+      "top": -120,
+      "left": -100,
+      "attrs": { "temperature": "28", "humidity": "65" }
+    },
+    {
+      "type": "wokwi-pir-motion-sensor",
+      "id": "pir",
+      "top": -130,
+      "left": 90,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_gas",
+      "top": 150,
+      "left": -120,
+      "attrs": { "label": "Gas MQ2" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn_flame",
+      "top": 160,
+      "left": 80,
+      "attrs": { "color": "red", "label": "Flame Sensor" }
+    },
+    {
+      "type": "wokwi-buzzer",
+      "id": "buzzer",
+      "top": -50,
+      "left": 230,
+      "attrs": { "hasLocalSound": "true" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led",
+      "top": 60,
+      "left": 240,
+      "attrs": { "color": "red" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 110,
+      "left": 240,
+      "attrs": { "value": "220" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serial:rx", "", [] ],
+    [ "esp:RX", "$serial:tx", "", [] ],
+    [ "esp:GND.1", "dht:GND", "black", [ "v0" ] ],
+    [ "esp:3V3", "dht:VCC", "red", [ "v0" ] ],
+    [ "esp:15", "dht:SDA", "green", [ "v0" ] ],
+    [ "esp:GND.2", "pir:GND", "black", [ "v0" ] ],
+    [ "esp:3V3", "pir:VCC", "red", [ "v0" ] ],
+    [ "esp:13", "pir:OUT", "orange", [ "v0" ] ],
+    [ "esp:GND.1", "pot_gas:GND", "black", [ "v0" ] ],
+    [ "esp:3V3", "pot_gas:VCC", "red", [ "v0" ] ],
+    [ "esp:34", "pot_gas:SIG", "yellow", [ "v0" ] ],
+    [ "esp:GND.2", "btn_flame:1.l", "black", [ "v0" ] ],
+    [ "esp:14", "btn_flame:2.l", "purple", [ "v0" ] ],
+    [ "esp:GND.1", "buzzer:1", "black", [ "v0" ] ],
+    [ "esp:23", "buzzer:2", "blue", [ "v0" ] ],
+    [ "esp:2", "led:A", "red", [ "v0" ] ],
+    [ "led:C", "r1:1", "black", [ "v0" ] ],
+    [ "r1:2", "esp:GND.2", "black", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}
