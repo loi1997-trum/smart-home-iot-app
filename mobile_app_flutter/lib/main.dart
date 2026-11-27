@@ -3,42 +3,25 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 
-// Cấu hình Local Notifications plugin để hiển thị khi app đang mở (Foreground)
-final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
-    FlutterLocalNotificationsPlugin();
-
-const AndroidNotificationChannel channel = AndroidNotificationChannel(
-  'smarthome_alerts_channel', // id
-  'Smart Home Alerts', // title
-  description: 'Emergency and status notifications for Smart Home',
-  importance: Importance.max,
-  playSound: true,
-  enableVibration: true,
-);
-
-// Xử lý thông báo khi app đang ở background / terminated
+// Xử lý thông báo khi app đang ở background / terminated trên thiết bị di động
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
-  print("Handling background message: ${message.messageId}");
+  print("Background FCM message: ${message.messageId}");
 }
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    await Firebase.initializeApp();
-    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-
-    await flutterLocalNotificationsPlugin
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(channel);
-  } catch (e) {
-    print("Firebase init note: $e");
+  if (!kIsWeb) {
+    try {
+      await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+    } catch (e) {
+      print("Firebase init note: $e");
+    }
   }
 
   runApp(const SmartHomeApp());
@@ -50,7 +33,7 @@ class SmartHomeApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Smart Home IoT',
+      title: 'Smart Home Monitor',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
@@ -72,12 +55,12 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  // Mặc định URL: Khi test Web/Windows/Render dùng localhost:3000 hoặc Render URL, máy ảo Android dùng 10.0.2.2
+  // Mặc định URL: Khi test Web/Windows dùng localhost:3000, máy ảo Android dùng 10.0.2.2, deploy dùng Render
   String _backendUrl = "http://localhost:3000";
   String? _fcmToken;
   List<dynamic> _events = [];
   bool _isLoading = false;
-  String _statusMessage = "Đang khởi tạo...";
+  String _statusMessage = "Đang kết nối...";
 
   @override
   void initState() {
@@ -90,10 +73,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _initFCM() async {
     if (kIsWeb || defaultTargetPlatform == TargetPlatform.windows) {
       setState(() {
-        _statusMessage = "Chế độ Web/Windows (Sẵn sàng nhận dữ liệu từ Server)";
+        _statusMessage = "Sẵn sàng (Đang kết nối API $_backendUrl)";
       });
       return;
     }
+
     try {
       FirebaseMessaging messaging = FirebaseMessaging.instance;
 
@@ -121,44 +105,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
         });
       }
 
-      // 1. Khi nhận thông báo lúc app đang mở (Foreground)
+      // Khi nhận thông báo lúc app đang mở (Foreground)
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         RemoteNotification? notification = message.notification;
         if (notification != null) {
-          // Hiện Local Notification
-          flutterLocalNotificationsPlugin.show(
-            notification.hashCode,
-            notification.title,
-            notification.body,
-            NotificationDetails(
-              android: AndroidNotificationDetails(
-                channel.id,
-                channel.name,
-                channelDescription: channel.description,
-                icon: '@mipmap/ic_launcher',
-                color: Colors.red,
-                importance: Importance.max,
-                priority: Priority.high,
-                playSound: true,
-              ),
-            ),
+          _showEmergencyDialog(
+            notification.title ?? "CẢNH BÁO",
+            notification.body ?? "Phát hiện sự cố bất thường!",
           );
-
-          // Hiện Popup cảnh báo khẩn cấp ngay trên màn hình
-          _showEmergencyDialog(notification.title ?? "CẢNH BÁO", notification.body ?? "");
-
-          // Cập nhật lại danh sách cảnh báo
           _fetchEvents();
         }
       });
 
-      // 2. Khi người dùng bấm vào thông báo từ thanh Notification Drawer
+      // Khi người dùng bấm vào thông báo từ thanh hệ thống
       FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
         _fetchEvents();
       });
     } catch (e) {
       setState(() {
-        _statusMessage = "Lỗi FCM: $e";
+        _statusMessage = "Thông tin: $e";
       });
     }
   }
@@ -227,13 +192,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cấu hình Server NodeJS'),
+        title: const Text('Cấu hình Server Backend'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Nhập URL Server backend (Cloud Render hoặc Local):',
+              'Nhập URL Server (Cloud Render hoặc Local):',
               style: TextStyle(fontSize: 13, color: Colors.grey),
             ),
             const SizedBox(height: 8),
@@ -241,7 +206,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               controller: controller,
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
-                hintText: 'https://xxx.onrender.com',
+                hintText: 'http://localhost:3000',
                 labelText: 'Backend URL',
               ),
             ),
@@ -294,7 +259,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       case 'gas':
         return Icons.warning_amber_rounded;
       case 'intruder':
-        return Icons.person_alert;
+        return Icons.person_pin_circle;
       case 'temp_high':
         return Icons.thermostat;
       case 'temp_low':
@@ -352,8 +317,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: Row(
                     children: [
                       Icon(
-                        _fcmToken != null ? Icons.cloud_done : Icons.cloud_off,
-                        color: _fcmToken != null ? Colors.green : Colors.red,
+                        Icons.cloud_done,
+                        color: Colors.green,
                         size: 36,
                       ),
                       const SizedBox(width: 14),
@@ -362,7 +327,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const Text(
-                              "Trạng thái Push Notification",
+                              "Hệ thống Giám sát & Báo động",
                               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 4),
@@ -389,7 +354,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
               const SizedBox(height: 16),
 
-              // Bảng điều hướng nhanh trạng thái nhà
+              // Bảng trạng thái an ninh
               Row(
                 children: [
                   Expanded(
@@ -407,8 +372,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           const Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Hệ thống', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                              Text('ĐANG BẬT', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
+                              Text('An ninh', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                              Text('AN TOÀN', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
                             ],
                           )
                         ],
@@ -431,7 +396,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           const Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Cảm biến', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                              Text('Cảm biến IoT', style: TextStyle(fontSize: 12, color: Colors.grey)),
                               Text('4 Cảm biến', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blue)),
                             ],
                           )
@@ -449,7 +414,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    "Lịch sử cảnh báo khẩn cấp",
+                    "Lịch sử sự kiện khẩn cấp",
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   if (_isLoading)
@@ -471,7 +436,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       Icon(Icons.shield_outlined, size: 56, color: Colors.green.shade400),
                       const SizedBox(height: 10),
                       const Text(
-                        "Chưa có cảnh báo nào, ngôi nhà đang an toàn!",
+                        "Chưa có cảnh báo nào. Ngôi nhà đang an toàn!",
                         style: TextStyle(color: Colors.grey, fontSize: 15),
                       ),
                     ],
